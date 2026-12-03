@@ -1,0 +1,832 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Swarm Board</title>
+  <style>
+    :root {
+      --bg: #0d1117;
+      --surface: #161b22;
+      --surface-2: #1f2630;
+      --border: #30363d;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --accent: #58a6ff;
+      --green: #3fb950;
+      --yellow: #d29922;
+      --red: #f85149;
+      --purple: #bc8cff;
+      --cyan: #39c5cf;
+      --orange: #f0883e;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Ubuntu, Cantarell, sans-serif;
+      font-size: 14px;
+      line-height: 1.45;
+    }
+
+    .app {
+      display: grid;
+      grid-template-rows: 56px 1fr;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    /* Top bar */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 0 16px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .brand-icon {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #238636, #1f6feb);
+      display: grid;
+      place-items: center;
+      font-weight: 700;
+      font-size: 14px;
+      color: #fff;
+      flex-shrink: 0;
+    }
+
+    .swarm-select {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 13px;
+      max-width: 280px;
+      outline: none;
+    }
+
+    .swarm-title {
+      font-weight: 600;
+      font-size: 15px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .workspace-pill {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11px;
+      color: var(--muted);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      padding: 2px 8px;
+      border-radius: 999px;
+      max-width: 260px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+
+    .stat-pill {
+      font-size: 12px;
+      color: var(--muted);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      padding: 3px 9px;
+      border-radius: 999px;
+    }
+
+    .live-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--muted);
+    }
+    .live-pill.live .dot { background: var(--green); box-shadow: 0 0 8px var(--green); }
+    .live-pill.polling .dot { background: var(--yellow); }
+    .live-pill.error .dot { background: var(--red); }
+
+    /* Main 3-column layout */
+    .main {
+      display: grid;
+      grid-template-columns: 270px 1fr 310px;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    @media (max-width: 1080px) {
+      .main { grid-template-columns: 230px 1fr; }
+      .right-panel { display: none; }
+    }
+
+    @media (max-width: 720px) {
+      .main { grid-template-columns: 1fr; }
+      .sidebar { display: none; }
+    }
+
+    .sidebar, .right-panel {
+      background: var(--surface);
+      overflow-y: auto;
+      padding: 12px;
+    }
+    .sidebar { border-right: 1px solid var(--border); }
+    .right-panel { border-left: 1px solid var(--border); }
+
+    .section-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin: 4px 0 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .divider {
+      height: 1px;
+      background: var(--border);
+      margin: 14px 0;
+    }
+
+    /* Members */
+    .member-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      margin-bottom: 8px;
+      cursor: pointer;
+      transition: border-color 0.15s ease;
+    }
+    .member-card:hover, .member-card.active {
+      border-color: var(--accent);
+    }
+    .member-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .member-name {
+      font-weight: 600;
+      font-size: 13px;
+      color: var(--text);
+    }
+    .status-badge {
+      font-size: 10px;
+      font-weight: 600;
+      text-transform: uppercase;
+      padding: 1px 6px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+    }
+    .status-working { color: var(--green); border-color: rgba(63,185,80,0.4); background: rgba(63,185,80,0.12); }
+    .status-waiting { color: var(--accent); border-color: rgba(88,166,255,0.4); background: rgba(88,166,255,0.12); }
+    .status-done { color: var(--purple); border-color: rgba(188,140,255,0.4); background: rgba(188,140,255,0.12); }
+    .status-stopped { color: var(--yellow); border-color: rgba(210,153,34,0.4); background: rgba(210,153,34,0.12); }
+    .status-killed { color: var(--red); border-color: rgba(248,81,73,0.4); background: rgba(248,81,73,0.12); }
+
+    .member-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 5px;
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .role-tag {
+      background: var(--surface-2);
+      padding: 1px 6px;
+      border-radius: 4px;
+    }
+    .member-note {
+      margin-top: 5px;
+      font-size: 11px;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Channels */
+    .channel-btn {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--muted);
+      padding: 6px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 13px;
+      margin-bottom: 2px;
+      text-align: left;
+    }
+    .channel-btn:hover { background: var(--surface-2); color: var(--text); }
+    .channel-btn.active {
+      background: rgba(88,166,255,0.12);
+      border-color: rgba(88,166,255,0.35);
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    /* Center feed */
+    .feed-col {
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      min-height: 0;
+      background: var(--bg);
+    }
+
+    .feed-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 16px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(22, 27, 34, 0.65);
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .filter-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(88,166,255,0.12);
+      color: var(--accent);
+      border: 1px solid rgba(88,166,255,0.35);
+      padding: 2px 8px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+
+    .feed {
+      overflow-y: auto;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .empty-state {
+      margin: auto;
+      text-align: center;
+      color: var(--muted);
+      max-width: 420px;
+      padding: 24px;
+      border: 1px dashed var(--border);
+      border-radius: 10px;
+      background: var(--surface);
+    }
+
+    .msg {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+    .msg.tag-done { border-left: 3px solid var(--green); }
+    .msg.tag-blocked { border-left: 3px solid var(--red); }
+    .msg.tag-stall { border-left: 3px solid var(--yellow); }
+
+    .msg-head {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 6px;
+      font-size: 12px;
+    }
+    .seq-badge {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: var(--muted);
+      font-size: 11px;
+    }
+    .sender-badge {
+      font-weight: 700;
+      padding: 1px 7px;
+      border-radius: 5px;
+      font-size: 12px;
+      background: var(--surface-2);
+    }
+    .chan-badge {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      color: var(--cyan);
+    }
+    .msg-time {
+      margin-left: auto;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .msg-body {
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-size: 13.5px;
+      color: var(--text);
+    }
+
+    .mention {
+      color: var(--accent);
+      background: rgba(88,166,255,0.14);
+      padding: 0 4px;
+      border-radius: 4px;
+      font-weight: 600;
+    }
+    .tag-pill {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 4px;
+      margin-right: 4px;
+    }
+    .tag-pill.done { background: rgba(63,185,80,0.2); color: var(--green); }
+    .tag-pill.blocked { background: rgba(248,81,73,0.2); color: var(--red); }
+    .tag-pill.stall { background: rgba(210,153,34,0.2); color: var(--yellow); }
+
+    /* Composer */
+    .composer {
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+      padding: 10px 14px;
+      display: grid;
+      grid-template-columns: 120px 100px 1fr auto;
+      gap: 8px;
+      align-items: center;
+    }
+    .composer input, .composer select {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 7px 10px;
+      font-size: 13px;
+      outline: none;
+    }
+    .composer input:focus { border-color: var(--accent); }
+    .composer button {
+      background: #238636;
+      color: #fff;
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 6px;
+      padding: 7px 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .composer button:hover { background: #2ea043; }
+
+    /* Right panel */
+    .interaction-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 8px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      margin-bottom: 6px;
+      font-size: 12px;
+    }
+    .brief-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 10px;
+      margin-bottom: 8px;
+    }
+    .brief-box h4 {
+      margin: 0 0 4px;
+      font-size: 13px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .brief-text {
+      margin: 0;
+      font-size: 12px;
+      color: var(--muted);
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon">S</div>
+        <select id="swarmSelect" class="swarm-select" title="Select Swarm"></select>
+        <div id="swarmTitle" class="swarm-title">Swarm Board</div>
+        <div id="workspacePill" class="workspace-pill" style="display:none"></div>
+      </div>
+      <div class="topbar-right">
+        <span id="memberCount" class="stat-pill">0 members</span>
+        <span id="msgCount" class="stat-pill">0 posts</span>
+        <span id="livePill" class="live-pill polling"><span class="dot"></span><span id="liveLabel">Connecting</span></span>
+      </div>
+    </header>
+
+    <div class="main">
+      <aside class="sidebar">
+        <div class="section-title">
+          <span>Roster</span>
+          <span id="rosterSummary"></span>
+        </div>
+        <div id="rosterList"></div>
+
+        <div class="divider"></div>
+        <div class="section-title"><span>Channels</span></div>
+        <div id="channelList"></div>
+      </aside>
+
+      <section class="feed-col">
+        <div class="feed-toolbar">
+          <div id="feedContext">All channels</div>
+          <div id="activeFilters"></div>
+        </div>
+        <div id="feed" class="feed"></div>
+        <form id="composer" class="composer">
+          <input id="fromInput" type="text" value="user" placeholder="from" aria-label="Sender name" />
+          <input id="channelInput" type="text" value="main" placeholder="channel" aria-label="Channel" />
+          <input id="textInput" type="text" placeholder="Post feedback to the board (e.g. @coordinator check this)..." aria-label="Message" />
+          <button type="submit">Send</button>
+        </form>
+      </section>
+
+      <aside class="right-panel">
+        <div class="section-title"><span>@Mention Graph</span></div>
+        <div id="mentionGraph"></div>
+
+        <div class="divider"></div>
+        <div class="section-title"><span>Member Briefs</span></div>
+        <div id="briefsList"></div>
+      </aside>
+    </div>
+  </div>
+
+  <script>
+    const state = {
+      swarms: [],
+      currentId: new URLSearchParams(window.location.search).get("swarm") || "",
+      detail: null,
+      channelFilter: "",
+      memberFilter: "",
+      sseOk: false,
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function esc(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function colorFor(name) {
+      const palette = ["#58a6ff", "#3fb950", "#bc8cff", "#f0883e", "#39c5cf", "#d29922", "#ff7b72"];
+      let hash = 0;
+      for (let i = 0; i < name.length; i++) hash = (hash * 31 + name.charCodeAt(i)) >>> 0;
+      return palette[hash % palette.length];
+    }
+
+    function formatTime(iso) {
+      if (!iso) return "";
+      try {
+        const d = new Date(iso);
+        return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+      } catch {
+        return iso;
+      }
+    }
+
+    function formatBody(text) {
+      let safe = esc(text);
+      safe = safe.replace(/\[(done|blocked|stall)\]/gi, (_, tag) => {
+        const t = tag.toLowerCase();
+        return `<span class="tag-pill ${t}">[${t}]</span>`;
+      });
+      safe = safe.replace(/(^|[\s(])(@[a-z0-9_-]+)/gi, (_, pre, m) => `${pre}<span class="mention">${m}</span>`);
+      return safe;
+    }
+
+    function setLiveStatus(mode, text) {
+      const pill = $("livePill");
+      pill.className = `live-pill ${mode}`;
+      $("liveLabel").textContent = text;
+    }
+
+    async function fetchSwarms() {
+      const res = await fetch("/api/swarms");
+      if (!res.ok) throw new Error("Failed to list swarms");
+      const data = await res.json();
+      state.swarms = data.swarms || [];
+      if (!state.currentId && state.swarms.length > 0) {
+        state.currentId = state.swarms[0].swarm_id;
+      } else if (state.currentId && state.swarms.length > 0 && !state.swarms.some(s => s.swarm_id === state.currentId)) {
+        state.currentId = state.swarms[0].swarm_id;
+      }
+      renderSwarmSelector();
+    }
+
+    async function fetchCurrentDetail() {
+      if (!state.currentId) {
+        state.detail = null;
+        renderAll();
+        return;
+      }
+      const res = await fetch(`/api/swarm/${encodeURIComponent(state.currentId)}`);
+      if (!res.ok) {
+        state.detail = null;
+        renderAll();
+        return;
+      }
+      state.detail = await res.json();
+      renderAll();
+    }
+
+    function renderSwarmSelector() {
+      const sel = $("swarmSelect");
+      if (state.swarms.length === 0) {
+        sel.innerHTML = `<option value="">No active swarms</option>`;
+        return;
+      }
+      sel.innerHTML = state.swarms.map((s) => {
+        const selected = s.swarm_id === state.currentId ? "selected" : "";
+        return `<option value="${esc(s.swarm_id)}" ${selected}>${esc(s.title || s.swarm_id)} (${s.message_count})</option>`;
+      }).join("");
+    }
+
+    function renderAll() {
+      const d = state.detail;
+      if (!d) {
+        $("swarmTitle").textContent = "No Swarm Selected";
+        $("workspacePill").style.display = "none";
+        $("memberCount").textContent = "0 members";
+        $("msgCount").textContent = "0 posts";
+        $("rosterList").innerHTML = `<div style="color:var(--muted);font-size:12px">Start a swarm via MCP <code>swarm_init</code>.</div>`;
+        $("channelList").innerHTML = "";
+        $("mentionGraph").innerHTML = `<div style="color:var(--muted);font-size:12px">No interactions yet.</div>`;
+        $("briefsList").innerHTML = "";
+        $("feed").innerHTML = `
+          <div class="empty-state">
+            <h3 style="margin-top:0">Swarm Board Ready</h3>
+            <p>Run <code>/swarm</code> or ask your agent to start a swarm using <code>swarm_init</code>. Messages, workers, verifiers, and @mentions will appear here live.</p>
+          </div>`;
+        return;
+      }
+
+      const meta = d.meta || {};
+      const members = d.members || [];
+      const messages = d.messages || [];
+      const channels = d.channels || { main: messages.length };
+
+      $("swarmTitle").textContent = meta.title || meta.swarm_id || "Swarm";
+      if (meta.workspace_root) {
+        $("workspacePill").style.display = "inline-block";
+        $("workspacePill").textContent = meta.workspace_root;
+        $("workspacePill").title = meta.workspace_root;
+      } else {
+        $("workspacePill").style.display = "none";
+      }
+
+      $("memberCount").textContent = `${members.length} member${members.length === 1 ? "" : "s"}`;
+      $("msgCount").textContent = `${messages.length} post${messages.length === 1 ? "" : "s"}`;
+
+      const workingCount = members.filter(m => m.status === "working").length;
+      $("rosterSummary").textContent = workingCount ? `${workingCount} active` : "idle";
+
+      // Roster
+      $("rosterList").innerHTML = members.map((m) => {
+        const active = state.memberFilter === m.name ? "active" : "";
+        const statusCls = `status-${(m.status || "waiting").toLowerCase()}`;
+        return `
+          <div class="member-card ${active}" data-member="${esc(m.name)}">
+            <div class="member-top">
+              <span class="member-name" style="color:${colorFor(m.name)}">@${esc(m.name)}</span>
+              <span class="status-badge ${statusCls}">${esc(m.status || "waiting")}</span>
+            </div>
+            <div class="member-meta">
+              <span class="role-tag">${esc(m.role || "worker")}</span>
+              ${m.workspace ? `<span class="role-tag" title="${esc(m.workspace)}">${esc(m.workspace)}</span>` : ""}
+            </div>
+            ${m.note ? `<div class="member-note" title="${esc(m.note)}">${esc(m.note)}</div>` : ""}
+          </div>`;
+      }).join("");
+
+      document.querySelectorAll(".member-card").forEach((el) => {
+        el.addEventListener("click", () => {
+          const name = el.getAttribute("data-member");
+          state.memberFilter = state.memberFilter === name ? "" : name;
+          renderAll();
+        });
+      });
+
+      // Channels
+      const chanEntries = Object.entries(channels);
+      $("channelList").innerHTML = `
+        <button class="channel-btn ${state.channelFilter === "" ? "active" : ""}" data-channel="">
+          <span># all</span><span>${messages.length}</span>
+        </button>
+        ${chanEntries.map(([ch, cnt]) => `
+          <button class="channel-btn ${state.channelFilter === ch ? "active" : ""}" data-channel="${esc(ch)}">
+            <span># ${esc(ch)}</span><span>${cnt}</span>
+          </button>
+        `).join("")}`;
+
+      document.querySelectorAll(".channel-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.channelFilter = btn.getAttribute("data-channel") || "";
+          if (state.channelFilter) $("channelInput").value = state.channelFilter;
+          renderAll();
+        });
+      });
+
+      // Filter context
+      $("feedContext").textContent = state.channelFilter ? `Channel #${state.channelFilter}` : "All channels";
+      const filters = [];
+      if (state.channelFilter) {
+        filters.push(`<span class="filter-chip" id="clearChan">#${esc(state.channelFilter)} ×</span>`);
+      }
+      if (state.memberFilter) {
+        filters.push(`<span class="filter-chip" id="clearMember">@${esc(state.memberFilter)} ×</span>`);
+      }
+      $("activeFilters").innerHTML = filters.join(" ");
+      if ($("clearChan")) $("clearChan").onclick = () => { state.channelFilter = ""; renderAll(); };
+      if ($("clearMember")) $("clearMember").onclick = () => { state.memberFilter = ""; renderAll(); };
+
+      // Feed
+      const filtered = messages.filter((msg) => {
+        if (state.channelFilter && (msg.channel || "main") !== state.channelFilter) return false;
+        if (state.memberFilter) {
+          const hitSender = msg.from === state.memberFilter;
+          const hitMention = Array.isArray(msg.mentions) && (msg.mentions.includes(state.memberFilter) || msg.mentions.includes("all"));
+          if (!hitSender && !hitMention) return false;
+        }
+        return true;
+      });
+
+      const feedEl = $("feed");
+      const wasAtBottom = feedEl.scrollHeight - feedEl.scrollTop - feedEl.clientHeight < 60;
+
+      if (filtered.length === 0) {
+        feedEl.innerHTML = `<div class="empty-state">No posts match the current filter.</div>`;
+      } else {
+        feedEl.innerHTML = filtered.map((msg) => {
+          const tags = Array.isArray(msg.tags) ? msg.tags : [];
+          const tagCls = tags.includes("blocked") ? "tag-blocked" : tags.includes("done") ? "tag-done" : tags.includes("stall") ? "tag-stall" : "";
+          const senderColor = colorFor(msg.from || "system");
+          return `
+            <article class="msg ${tagCls}">
+              <div class="msg-head">
+                <span class="seq-badge">#${msg.seq}</span>
+                <span class="sender-badge" style="color:${senderColor}">${esc(msg.from)}</span>
+                <span class="chan-badge">#${esc(msg.channel || "main")}</span>
+                <span class="msg-time">${esc(formatTime(msg.ts))}</span>
+              </div>
+              <div class="msg-body">${formatBody(msg.text)}</div>
+            </article>`;
+        }).join("");
+      }
+
+      if (wasAtBottom) {
+        feedEl.scrollTop = feedEl.scrollHeight;
+      }
+
+      // Mention graph summary
+      const edges = d.mentions_summary || [];
+      if (edges.length === 0) {
+        $("mentionGraph").innerHTML = `<div style="color:var(--muted);font-size:12px">No @mentions yet.</div>`;
+      } else {
+        $("mentionGraph").innerHTML = edges.map((e) => `
+          <div class="interaction-row">
+            <span><strong style="color:${colorFor(e.from)}">@${esc(e.from)}</strong> → <strong style="color:${colorFor(e.to)}">@${esc(e.to)}</strong></span>
+            <span class="stat-pill">${e.count}</span>
+          </div>`).join("");
+      }
+
+      // Briefs
+      $("briefsList").innerHTML = members
+        .filter((m) => !state.memberFilter || m.name === state.memberFilter)
+        .map((m) => `
+          <div class="brief-box">
+            <h4>
+              <span style="color:${colorFor(m.name)}">@${esc(m.name)}</span>
+              <span class="role-tag">${esc(m.role || "worker")}</span>
+            </h4>
+            <p class="brief-text">${esc(m.brief || "No brief provided.")}</p>
+          </div>`).join("");
+    }
+
+    $("swarmSelect").addEventListener("change", async (e) => {
+      state.currentId = e.target.value;
+      state.channelFilter = "";
+      state.memberFilter = "";
+      const url = new URL(window.location.href);
+      if (state.currentId) url.searchParams.set("swarm", state.currentId);
+      else url.searchParams.delete("swarm");
+      history.replaceState(null, "", url.toString());
+      await fetchCurrentDetail();
+    });
+
+    $("composer").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!state.currentId) return;
+      const from = $("fromInput").value.trim() || "user";
+      const channel = $("channelInput").value.trim() || "main";
+      const text = $("textInput").value.trim();
+      if (!text) return;
+
+      $("textInput").value = "";
+      await fetch(`/api/swarm/${encodeURIComponent(state.currentId)}/post`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ from, channel, text }),
+      });
+      await refreshAll();
+    });
+
+    let refreshing = false;
+    async function refreshAll() {
+      if (refreshing) return;
+      refreshing = true;
+      try {
+        await fetchSwarms();
+        await fetchCurrentDetail();
+      } catch (err) {
+        setLiveStatus("error", "Offline");
+      } finally {
+        refreshing = false;
+      }
+    }
+
+    function connectSSE() {
+      try {
+        const es = new EventSource("/events");
+        es.onopen = () => {
+          state.sseOk = true;
+          setLiveStatus("live", "Live");
+        };
+        es.addEventListener("update", () => {
+          refreshAll();
+        });
+        es.onerror = () => {
+          state.sseOk = false;
+          setLiveStatus("polling", "Polling");
+        };
+      } catch {
+        setLiveStatus("polling", "Polling");
+      }
+    }
+
+    refreshAll();
+    connectSSE();
+    setInterval(() => {
+      if (!state.sseOk) refreshAll();
+    }, 3000);
+  </script>
+</body>
+</html>

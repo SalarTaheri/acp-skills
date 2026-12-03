@@ -7,20 +7,40 @@ Personal skills for Claude Code, JeikCode Desktop, and OpenCode.
 | [supervising-antigravity-workers](skills/supervising-antigravity-workers/SKILL.md) | Antigravity (`agy`) agents implement, review or fix plan tasks while Claude only supervises |
 | [swarm](skills/swarm/SKILL.md) | Parallel multi-agent swarm using a shared MCP message board (`swarm-mcp`), git worktrees, verifiers, and a live web dashboard |
 
-## Install
+## Quick Install
 
-Link each skill into the personal skills directory:
+### Interactive Wizard (Recommended)
+
+Run `./install.sh` in a terminal to open the Debian-style TUI setup wizard (zero npm dependencies, requires Node.js):
 
 ```bash
 git clone git@github.com:SalarTaheri/acp-skills.git ~/Projects/acp-skills
-mkdir -p ~/.claude/skills
-ln -s ~/Projects/acp-skills/skills/supervising-antigravity-workers ~/.claude/skills/
-ln -s ~/Projects/acp-skills/skills/swarm ~/.claude/skills/
+cd ~/Projects/acp-skills
+./install.sh
 ```
 
-Or run `./skills/swarm/install.sh` to auto-link `swarm` for detected tools (`~/.claude`, `~/.jeikcode`, `~/.config/opencode`) and print the MCP setup snippet.
+The wizard lets you interactively choose:
+- Target AI tools (**Claude Code**, **JeikCode Desktop**, **OpenCode**)
+- Skills to symlink (`skills/*/`) + optional **`obra/superpowers`** (for JeikCode & OpenCode)
+- Automatic **`swarm` MCP server** registration + live **Dry Run** preview
 
-## Swarm MCP Setup
+### Non-Interactive CLI
+
+```bash
+./install.sh --all --with-mcp                     # Link all skills + register swarm MCP
+./install.sh --all --with-superpowers --with-mcp  # Also install & link obra/superpowers
+./install.sh --update --with-superpowers          # Update superpowers via git pull
+./install.sh --status                             # Check symlinks & MCP registrations
+./install.sh --dry-run --all --with-superpowers   # Preview actions without writing
+```
+
+### Via `npx skills`
+
+```bash
+npx skills add SalarTaheri/acp-skills
+```
+
+## Manual Swarm MCP Setup
 
 Register `skills/swarm/mcp/server.mjs` (requires Node.js, zero external npm dependencies):
 
@@ -47,4 +67,4 @@ Register `skills/swarm/mcp/server.mjs` (requires Node.js, zero external npm depe
   }
   ```
 
-Edits made through the link land in this repo, so commit them here.
+Edits made through the symlinks land directly in this repo, so commit them here.

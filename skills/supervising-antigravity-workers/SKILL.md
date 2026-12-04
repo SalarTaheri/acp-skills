@@ -1,30 +1,33 @@
 ---
 name: supervising-antigravity-workers
-description: Use when the owner wants Antigravity (the agy CLI) agents, e.g. Gemini models, to implement, review or fix plan tasks while Claude only supervises, or when an agy run is denied tools, prints nothing for a long time, or is blocked by the Claude Code permission classifier.
+description: Use when the owner wants Antigravity (the agy CLI) agents, e.g. Gemini models, to implement, review or fix plan tasks while the current agent only supervises, or when an agy run is denied tools, prints nothing for a long time, or is blocked by the host permission classifier.
 ---
 
 # Supervising Antigravity Workers
 
 ## Overview
-Claude is the supervisor; `agy` agents write and review the code. The owner gets the speed and quota of another model; Claude keeps the discipline: one task at a time, fresh agents per role, nothing trusted until checked.
+The current host agent (Claude Code, Antigravity, JeikCode, or OpenCode) acts strictly as the supervisor; `agy` CLI agents write and review the code. The owner gets the speed and quota of another model; the supervisor keeps the discipline: one task at a time, fresh agents per role, nothing trusted until checked.
 
 **Violating the letter of the loop is violating its spirit.**
 
 ## Setup (once per project)
-- `agy models` → map the owner's words to an exact id (e.g. "Gemini Flash High" → `gemini-3.8-flash-high`); ask if unclear. `agy plugin list` → superpowers must be enabled, or the skill names in the prompts mean nothing.
-- Print mode denies every tool unless `--dangerously-skip-permissions` is set (`--mode auto` is listed in `--help` but the account may refuse it). Claude Code's classifier blocks that flag: check the settings for an existing `Bash(agy:*)` rule; if none, **ask the owner** to allow `Bash(agy:*)` (project `.claude/settings.local.json`, or user settings for every project). Never reword the command to slip past the classifier.
+- `agy models` → map the owner's words to an exact id (default: `Gemini 4 Hydrogen (High)` → `gemini-4-hydrogen-high`); ask if unclear. `agy plugin list` → superpowers must be enabled, or the skill names in the prompts mean nothing.
+- Print mode denies every tool unless `--dangerously-skip-permissions` is set (`--mode auto` is listed in `--help` but the account may refuse it). In Claude Code, the permission classifier blocks that flag: check settings for an existing `Bash(agy:*)` rule; if none, **ask the owner** to allow `Bash(agy:*)` (project `.claude/settings.local.json`, or user settings for every project). Never reword the command to slip past the classifier.
 - `--effort` is rejected for some models (ids ending in "-high" already carry it); drop it.
 - Write a rules file (`$S/RULES.txt`) with project hard rules and supervisor overrides: commit conventions/env vars, commands the plan names that must not run (and what to run instead), files the agent must never touch.
 
 ## Running one agent
 ```bash
-bash ~/.claude/skills/supervising-antigravity-workers/build-prompt.sh impl 4 $S/t4-impl.txt \
+# <skill-dir> is ~/.claude/skills/supervising-antigravity-workers (Claude Code)
+# or ~/.gemini/config/skills/supervising-antigravity-workers (Antigravity)
+bash <skill-dir>/build-prompt.sh impl 4 $S/t4-impl.txt \
   --workdir "$W" --plan docs/plans/X.md --spec docs/specs/Y.md --rules $S/RULES.txt [--extra $S/t4-ctx.txt]
+# <model> defaults to gemini-4-hydrogen-high unless the owner specifies another model
 cd "$W" && agy -p "$(cat $S/t4-impl.txt)" --dangerously-skip-permissions --model <model> \
   --print-timeout 2h --log-file $S/t4-impl.agy.log > $S/t4-impl.log 2>&1; echo "EXIT=$?" >> $S/t4-impl.log
 ```
 - Before the implementer: `BASE=$(git -C "$W" rev-parse HEAD)`, and `sha256sum` the git-ignored local config files into `$S/cfg.before`. Review/fix need `$BASE`.
-- `$S` = Claude's scratchpad, never the repo. Run with `run_in_background: true` and wait for the notification; do not poll.
+- `$S` = supervisor scratchpad, never the repo. Run in the background (Antigravity: `run_command` with `WaitMsBeforeAsync: 500` and `NotificationTimeoutSeconds`; Claude Code: `run_in_background: true`) and wait for the notification; do not poll.
 - Print mode writes **nothing** until the agent finishes. An empty log is normal. "Stuck?" → `pgrep -af agy`, `git -C "$W" log -3`, `git status`, the `--log-file`. Non-zero `EXIT` = failure: an `AGY_ERROR {...}` line names it (`EXIT=3` + `print_timeout` = timeout; quota and crashes also land here). Read it, then rerun with a fresh agent.
 - Review: `build-prompt.sh review 4 ... --base $BASE` (`--head <sha>` for a task that is no longer the tip). Fix: `fix 4 ... --base $BASE --issues $S/t4-issues.txt`. Heed the script's warnings (optional task, ticked boxes).
 - Per-run context goes in `--extra`: what the owner decided, the commit subject when the task gives none, how to apply TDD to a task with no code (e.g. a temporary uncommitted check script that fails first).

@@ -20,6 +20,15 @@ const SWARM_MCP_SERVER = path.join(SKILLS_DIR, 'swarm', 'mcp', 'server.mjs');
 
 const TOOLS = [
   {
+    id: 'antigravity',
+    label: 'Antigravity',
+    baseDir: path.join(HOME, '.gemini', 'config'),
+    skillsDir: path.join(HOME, '.gemini', 'config', 'skills'),
+    mcpFile: null,
+    skipSkills: ['swarm'],
+    skipSuperpowers: true,
+  },
+  {
     id: 'claude',
     label: 'Claude Code',
     baseDir: path.join(HOME, '.claude'),
@@ -295,8 +304,9 @@ function installSuperpowers(selectedTools, { update, dryRun }, log) {
     : [];
 
   for (const tool of selectedTools) {
-    if (tool.id === 'claude') {
-      log(`  [note] Claude Code: install superpowers as a native Claude plugin (/plugin) to avoid duplicate skills.`);
+    if (tool.skipSuperpowers || tool.id === 'claude') {
+      const how = tool.id === 'antigravity' ? 'Antigravity plugin manager' : 'native Claude plugin (/plugin)';
+      log(`  [note] ${tool.label}: superpowers is managed via ${how} to avoid duplicate skills.`);
       continue;
     }
     if (dryRun && !fs.existsSync(spSkillsRoot)) {
@@ -322,9 +332,13 @@ function runInstallPlan(plan, log = console.log) {
   for (const tool of tools) {
     log(`\n[${tool.label}]`);
     for (const skill of skills) {
+      if (tool.skipSkills?.includes(skill.id)) {
+        log(`  [skip] ${skill.id} (built into ${tool.label})`);
+        continue;
+      }
       ensureSymlink(skill.dir, path.join(tool.skillsDir, skill.id), dryRun, log);
     }
-    if (withMcp && skills.some((s) => s.id === 'swarm')) {
+    if (withMcp && tool.mcpFile && skills.some((s) => s.id === 'swarm')) {
       configureMcpForTool(tool, dryRun, log);
     }
   }
@@ -355,16 +369,24 @@ function getStatusReportLines() {
       continue;
     }
     for (const skill of skills) {
+      if (tool.skipSkills?.includes(skill.id)) {
+        lines.push(`  skill/${skill.id}: SKIPPED (built-in)`);
+        continue;
+      }
       const linkPath = path.join(tool.skillsDir, skill.id);
       const st = inspectLink(linkPath, skill.dir);
       const icon = st.state === 'linked' ? 'OK' : st.state === 'missing' ? 'MISSING' : st.state.toUpperCase();
       lines.push(`  skill/${skill.id}: ${icon}${st.target && st.state !== 'linked' ? ` (${st.target})` : ''}`);
     }
-    const mcp = checkMcpStatus(tool);
-    if (mcp.configured) {
-      lines.push(`  mcp/swarm: OK (${mcp.matchesRepo ? 'points to repo' : `custom: ${mcp.target}`})`);
+    if (!tool.mcpFile) {
+      lines.push(`  mcp/swarm: N/A (built-in)`);
     } else {
-      lines.push(`  mcp/swarm: MISSING (${mcp.reason})`);
+      const mcp = checkMcpStatus(tool);
+      if (mcp.configured) {
+        lines.push(`  mcp/swarm: OK (${mcp.matchesRepo ? 'points to repo' : `custom: ${mcp.target}`})`);
+      } else {
+        lines.push(`  mcp/swarm: MISSING (${mcp.reason})`);
+      }
     }
     lines.push('');
   }
@@ -509,7 +531,7 @@ function runTui() {
       const lines = [
         { text: 'Welcome to the acp-skills setup wizard.', style: BOX_BG },
         { text: 'This tool symlinks skills and configures the Swarm MCP server', style: BOX_BG },
-        { text: 'for Claude Code, JeikCode Desktop, and OpenCode.', style: BOX_BG },
+        { text: 'for Antigravity, Claude Code, JeikCode Desktop, and OpenCode.', style: BOX_BG },
         { text: '', style: BOX_BG },
         { text: `Repo: ${REPO_ROOT}`, style: BOX_DIM },
         { text: `Discovered skills: ${allSkills.map((s) => s.id).join(', ')}`, style: BOX_DIM },
@@ -820,10 +842,11 @@ Usage:
   ./install.sh [options]        Run non-interactively with CLI flags
 
 Options:
+  --antigravity                 Target Antigravity (~/.gemini/config)
   --claude                      Target Claude Code (~/.claude)
   --jeikcode                    Target JeikCode Desktop (~/.jeikcode)
   --opencode                    Target OpenCode (~/.config/opencode)
-  --all                         Target all three tools
+  --all                         Target all detected/supported tools
   --with-superpowers            Install & link obra/superpowers (JeikCode & OpenCode)
   --update                      Update ~/.local/share/superpowers via git pull
   --with-mcp                    Register swarm MCP server in selected tools
@@ -860,6 +883,7 @@ function main() {
   if (args.includes('--all')) {
     explicitTools.push(...TOOLS);
   } else {
+    if (args.includes('--antigravity')) explicitTools.push(TOOLS.find((t) => t.id === 'antigravity'));
     if (args.includes('--claude')) explicitTools.push(TOOLS.find((t) => t.id === 'claude'));
     if (args.includes('--jeikcode')) explicitTools.push(TOOLS.find((t) => t.id === 'jeikcode'));
     if (args.includes('--opencode')) explicitTools.push(TOOLS.find((t) => t.id === 'opencode'));

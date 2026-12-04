@@ -1,10 +1,11 @@
 # acp-skills
 
-Personal skills for Claude Code, JeikCode Desktop, and OpenCode.
+Personal skills for Antigravity, Claude Code, JeikCode Desktop, and OpenCode.
 
 | Skill | Use when |
 |---|---|
-| [supervising-antigravity-workers](skills/supervising-antigravity-workers/SKILL.md) | Antigravity (`agy`) agents implement, review or fix plan tasks while Claude only supervises |
+| [antigravity-cli](skills/antigravity-cli/SKILL.md) | Hand over ad-hoc, long-running, or model-offloaded tasks to the terminal `agy` CLI agent (`agy -p`) |
+| [supervising-antigravity-workers](skills/supervising-antigravity-workers/SKILL.md) | Antigravity (`agy`) agents implement, review or fix plan tasks while the host agent only supervises |
 | [swarm](skills/swarm/SKILL.md) | Parallel multi-agent swarm using a shared MCP message board (`swarm-mcp`), git worktrees, verifiers, and a live web dashboard |
 
 ## Quick Install
@@ -20,13 +21,14 @@ cd ~/Projects/acp-skills
 ```
 
 The wizard lets you interactively choose:
-- Target AI tools (**Claude Code**, **JeikCode Desktop**, **OpenCode**)
-- Skills to symlink (`skills/*/`) + optional **`obra/superpowers`** (for JeikCode & OpenCode)
+- Target AI tools (**Antigravity**, **Claude Code**, **JeikCode Desktop**, **OpenCode**)
+- Skills to symlink (`skills/*/`; `swarm` is auto-skipped on Antigravity to avoid colliding with its built-in swarm) + optional **`obra/superpowers`** (for JeikCode & OpenCode)
 - Automatic **`swarm` MCP server** registration + live **Dry Run** preview
 
 ### Non-Interactive CLI
 
 ```bash
+./install.sh --antigravity                        # Link antigravity-cli & supervising-antigravity-workers into ~/.gemini/config/skills
 ./install.sh --all --with-mcp                     # Link all skills + register swarm MCP
 ./install.sh --all --with-superpowers --with-mcp  # Also install & link obra/superpowers
 ./install.sh --update --with-superpowers          # Update superpowers via git pull
